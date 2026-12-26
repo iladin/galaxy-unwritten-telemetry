@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Galaxy Unwritten telemetry</title>
+<style>
+  :root { color-scheme: dark; --line: #24414f; --dim: #8fa9b5; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px; background: #07131b; color: #e6f1f5; font: 15px/1.4 "Segoe UI", system-ui, sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 4px 20px; align-items: baseline; margin-bottom: 16px; }
+  h1 { font-size: 24px; margin: 0; } h2 { font-size: 14px; margin: 0 0 10px; color: var(--dim); font-weight: 600; }
+  #status { color: var(--dim); } #status.live { color: #6fe0a8; }
+  main { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  section { border: 1px solid var(--line); border-radius: 6px; padding: 14px; background: #0c1d27; min-width: 0; }
+  .bar { display: grid; grid-template-columns: 70px 1fr 48px; gap: 10px; align-items: center; margin: 8px 0; }
+  .track { height: 10px; background: #1a303c; border-radius: 5px; overflow: hidden; }
+  .fill { height: 100%; width: 0; background: var(--c); transition: width .3s; }
+  .num, td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; } dt { color: var(--dim); } dd { margin: 0; text-align: right; }
+  table { width: 100%; border-collapse: collapse; } td { padding: 3px 0; overflow-wrap: anywhere; }
+  .hostile { color: #ff8f7d; } .none { color: var(--dim); }
+</style>
+<header><h1 id="ship">No ship</h1><span id="where"></span><span id="status">Connecting</span></header>
+<main>
+  <section><h2>Condition</h2><div id="bars"></div></section>
+  <section><h2>Flight</h2><dl id="flight"></dl></section>
+  <section><h2>Nearest ships</h2><table id="ships"></table></section>
+  <section><h2>Events</h2><table id="events"></table></section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
+const row = (cells, cls) => { const r = el("tr", "", cls); r.append(...cells.map(c => el("td", c))); return r; };
+const parts = [["shield", "#58b9f0"], ["armor", "#e8c15a"], ["hull", "#e6f1f5"], ["missiles", "#f09a58"]];
+for (const [name, colour] of parts) {
+  const b = el("div", "", "bar"), t = el("div", "", "track"), f = el("div", "", "fill"), n = el("span", "-", "num");
+  f.id = name; n.id = name + "_n"; f.style.setProperty("--c", colour); t.append(f);
+  b.append(el("span", name[0].toUpperCase() + name.slice(1)), t, n); $("bars").append(b);
+}
+const log = [];
+function draw(d) {
+  $("status").textContent = d.connected ? "Live" : d.status;
+  $("status").className = d.connected ? "live" : "";
+  const g = d.game, s = g && g.ship;
+  $("ship").textContent = s ? s.name : "No ship";
+  $("where").textContent = g && g.sector ? g.sector.name + (g.sector.owner ? ", " + g.sector.owner : "") : "";
+  for (const [name] of parts) {
+    const v = s && s[name] != null ? s[name] : null;
+    $(name).style.width = (v ?? 0) + "%"; $(name + "_n").textContent = v == null ? "-" : v + "%";
+  }
+  const facts = s ? [["Speed", s.speed_ms == null ? "-" : s.speed_ms + " m/s"], ["Status", s.doing || "In flight"],
+    ["Credits", (g.credits ?? 0).toLocaleString()], ["Hostiles", g.hostiles.length],
+    ["Ships in sector", g.ships_total], ["Position (km)", ["x", "y", "z"].map(k => s.position_km[k].toFixed(1)).join(", ")]] : [];
+  $("flight").replaceChildren(...facts.flatMap(([k, v]) => [el("dt", k), el("dd", v)]));
+  const near = s ? [...g.ships].sort((a, b) => a.distance - b.distance).slice(0, 8) : [];
+  $("ships").replaceChildren(...(near.length ? near.map(x => row([x.name + (x.stance === "hostile" ? " (hostile)" : ""), x.distance.toFixed(1) + " km"], x.stance)) : [row(["None in sight"], "none")]));
+}
+function drawLog() { $("events").replaceChildren(...(log.length ? log.map(e => row(e)) : [row(["Nothing yet"], "none")])); }
+drawLog();
+const stream = new EventSource("/stream");
+stream.addEventListener("telemetry", e => draw(JSON.parse(e.data)));
+stream.addEventListener("event", e => {
+  const { name, game_time, ...more } = JSON.parse(e.data);
+  const detail = more.where || more.sector || more.class || (more.to != null ? more.from + " to " + more.to : more.count ?? "");
+  log.unshift([name.replaceAll("_", " "), String(detail)]); log.length = Math.min(log.length, 10); drawLog();
+});
+stream.onerror = () => draw({ connected: false, status: "The telemetry program is not running" });
+</script>

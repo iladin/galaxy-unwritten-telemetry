@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Galaxy Unwritten Telemetry</title>
+<meta name="description" content="Live ship data from Galaxy Unwritten for dashboards, button decks, lights and your own scripts. Free, local and read-only.">
+<meta property="og:title" content="Galaxy Unwritten Telemetry">
+<meta property="og:description" content="Live ship data for dashboards, button decks, lights and your own scripts.">
+<meta property="og:image" content="https://iladin.github.io/galaxy-unwritten-telemetry/preview.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0a3536">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a3536'/%3E%3Cpath d='M16 5l8 21-8-5-8 5z' fill='%23f4ead9'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@125,750&family=Instrument+Sans:wght@400;600&family=Martian+Mono:wght@400&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="hero" class="calm">
+  <canvas id="scope" role="img" aria-label="Scope view of the recorded raid: your ship in the centre, raiders closing in"></canvas>
+  <nav>
+    <a class="brand" href="#hero">Unwritten Telemetry</a>
+    <a href="#build">What it drives</a><a href="#start">Set up</a><a href="#data">Data</a><a href="#code">Code</a>
+    <a href="https://github.com/iladin/galaxy-unwritten-telemetry">GitHub</a>
+  </nav>
+  <header>
+    <h1>Your ship is talking. Put it on your desk.</h1>
+    <p>Live data from Galaxy Unwritten for dashboards, button decks, lights and your own scripts. Free, and it never leaves your PC.</p>
+    <p class="cta"><a class="btn" href="https://github.com/iladin/galaxy-unwritten-telemetry/archive/refs/heads/main.zip">Download</a><a class="btn ghost" href="#start">Set it up</a></p>
+  </header>
+  <div id="panel">
+    <div id="bars"></div>
+    <p id="say" aria-live="off"></p>
+    <div class="play">
+      <button id="toggle" type="button">Pause</button>
+      <div class="track"><div id="marks"></div><input id="seek" type="range" min="0" step="0.05" aria-label="Position in the replay"></div>
+      <output id="clock"></output>
+    </div>
+    <p class="note">A real replay: a Wayfarer lost to Red Jackals raiders in Phaeisha, recorded with this tool in the game's test mode.</p>
+  </div>
+</div>
+
+<main>
+<section id="build" class="band sand">
+  <h2>One feed, as many gadgets as you like</h2>
+  <p class="lead">Everything here is running off the replay above. The dashboard comes in the download. The lights and the button deck are examples of what you can build on the feed.</p>
+  <div class="desk">
+    <div class="lights"><div id="leds" aria-hidden="true"></div><h3>Lights that follow your shield</h3><p>The strip empties as the shield drops, then burns red once the hull is hit.</p></div>
+    <div class="deckbox"><div id="deck"></div><h3>Keys that show your ship</h3><p>Each key shows one field from the latest reading.</p></div>
+    <div class="feed"><pre id="json" tabindex="0" aria-label="Latest reading as JSON"></pre><h3>The reading behind it all</h3><p>Plain JSON, about once a second. Shortened here.</p></div>
+  </div>
+  <figure><img src="dashboard.png" width="1800" height="1040" loading="lazy" alt="The included dashboard, showing shield, armor and hull bars, flight facts, nearest ships and recent events"><figcaption>The included dashboard, showing the same recording. Keep it on a second monitor while you fly.</figcaption></figure>
+</section>
+
+<section id="start" class="band teal">
+  <h2>Flying with it in three steps</h2>
+  <ol>
+    <li><h3>Take on a companion</h3><p>In the game, press <kbd>P</kbd> and open <b>AI companions</b>. Type <code>TELEMETRY</code> under Companion and press <b>Take on board</b>. You don't have to entrust it with any ships.</p></li>
+    <li><h3>Start the program</h3><p><a href="https://github.com/iladin/galaxy-unwritten-telemetry/archive/refs/heads/main.zip">Download</a> and unzip, then double-click <code>start-telemetry.bat</code>. Keep its window open while you play.</p></li>
+    <li><h3>Open the dashboard</h3><p>Go to <code>http://127.0.0.1:8642/</code> in a browser on the same PC. Your ship shows up within a few seconds.</p></li>
+  </ol>
+  <p class="need">You need Windows, the Steam version of the game and <a href="https://www.python.org/downloads/">Python 3.9 or newer</a>. Nothing else to install. Made and tested with game version 1.0.8.</p>
+</section>
+
+<section id="data" class="band ink">
+  <h2>What you get</h2>
+  <div class="cols">
+    <div>
+      <h3>In every reading</h3>
+      <dl>
+        <dt>ship</dt><dd>Name, class, cargo, position, docked or not, and shield, armor, hull and missiles in percent. Speed is estimated from movement.</dd>
+        <dt>sector</dt><dd>Where you are and who owns it.</dd>
+        <dt>ships, hostiles</dt><dd>Who is around, with faction, stance, condition and distance. The game lists about 20 ships at most. <code>ships_total</code> has the full count.</dd>
+        <dt>stations</dt><dd>Outposts, trade stations and factories in the sector, with distance.</dd>
+        <dt>credits, missions</dt><dd>Your balance and your current missions.</dd>
+      </dl>
+    </div>
+    <div>
+      <h3>Events, the moment they are seen</h3>
+      <ul id="events"></ul>
+      <p class="hint">These light up as they fire in the replay.</p>
+      <h3>Two addresses</h3>
+      <dl><dt>/telemetry</dt><dd>The latest reading, as JSON.</dd><dt>/stream</dt><dd>Server-sent events: every reading, plus the events above.</dd></dl>
+    </div>
+  </div>
+</section>
+
+<section id="code" class="band sand">
+  <h2>React to a hit in a dozen lines</h2>
+  <div class="tabs" role="tablist" aria-label="Language"></div>
+  <div class="codebox"><button id="copy" type="button">Copy</button><pre id="snippet" tabindex="0"></pre></div>
+  <p class="lead" id="codenote"></p>
+</section>
+
+<section id="limits" class="band teal">
+  <h2>Good to know</h2>
+  <div class="facts">
+    <div><h3>It only reads</h3><p>It never gives your ships orders and changes nothing in the game's files.</p></div>
+    <div><h3>It stays on your PC</h3><p>It answers only to programs on the same computer. No account, no upload.</p></div>
+    <div><h3>It runs beside the game</h3><p>Mods in Galaxy Unwritten can't use the network, so this uses the AI companion link that ships with the game.</p></div>
+    <div><h3>Some things aren't there</h3><p>The game doesn't share heading, throttle or your target, so this can't either.</p></div>
+    <div><h3>Docking needs English</h3><p>The docked and undocked events rely on the game's English text.</p></div>
+    <div><h3>Companion still connected?</h3><p>If the program was killed, press <b>Disconnect</b> on the companion's card in the game, then start it again.</p></div>
+  </div>
+</section>
+</main>
+<footer class="band ink"><p>A fan project, not affiliated with the makers of Galaxy Unwritten.</p><p><a href="https://github.com/iladin/galaxy-unwritten-telemetry">Source on GitHub</a> · <a href="https://github.com/iladin/galaxy-unwritten-telemetry/issues">Report a problem</a></p></footer>
+<script src="replay.js"></script>
+<script src="site.js"></script>
+</body>
+</html>
