@@ -55,3 +55,7 @@ as one event. `docked` relies on the game's English text, so it stays false in o
 The page is in `docs`. Its replay is a recording made with `telemetry.py` in the game's test mode.
 
 A fan project, not affiliated with the makers of Galaxy Unwritten.
+
+## License
+
+[MIT](LICENSE). Galaxy Unwritten itself belongs to its makers and is not covered.
