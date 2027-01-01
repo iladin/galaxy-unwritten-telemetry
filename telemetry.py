@@ -30,9 +30,13 @@ class PilotLink:
         self.answers = queue.Queue()
         self.next_id = 0
         threading.Thread(target=self._read, daemon=True).start()
-        self._request("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
-                                     "clientInfo": {"name": "telemetry", "version": "1.0"}})
-        self._send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+        try:
+            self._request("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
+                                         "clientInfo": {"name": "telemetry", "version": "1.0"}})
+            self._send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+        except Exception:
+            self.close()
+            raise
 
     def _read(self):
         for line in self.proc.stdout:
@@ -83,6 +87,7 @@ class PilotLink:
                 self.proc.wait(5)
             except subprocess.TimeoutExpired:
                 self.proc.kill()
+                self.proc.wait()
 
 
 def dist(a, b):
@@ -217,10 +222,16 @@ def poll(hub, args, stop):
             last = now
             hub.publish("telemetry", {"connected": True, "status": "live", "time": time.time(), "game": now})
             stop.wait(args.interval)
-        except (LinkError, OSError) as problem:
-            seated, last = False, None
-            if link is not None and link.proc.poll() is not None:
+        except (LinkError, OSError, KeyError, TypeError, ValueError, AttributeError) as problem:
+            if link is not None:
+                if seated and link.proc.poll() is None:
+                    try:
+                        link.call("release_pilot")
+                    except (LinkError, OSError, ValueError, AttributeError):
+                        pass
+                link.close()
                 link = None
+            seated, last = False, None
             hub.publish("telemetry", {"connected": False, "status": explain(str(problem), args.name), "time": time.time(), "game": None})
             stop.wait(5)
     if link is not None:
