@@ -258,6 +258,8 @@ def make_handler(hub, port, stop):
             path = self.path.split("?")[0]
             if path == "/":
                 self._body(200, "text/html; charset=utf-8", (HERE / "dashboard.html").read_bytes())
+            elif path in ("/studio", "/studio.html"):
+                self._body(200, "text/html; charset=utf-8", (HERE / "docs" / "studio.html").read_bytes())
             elif path == "/telemetry":
                 self._body(200, "application/json", json.dumps(hub.latest).encode())
             elif path == "/stream":
