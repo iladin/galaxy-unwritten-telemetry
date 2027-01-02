@@ -243,6 +243,59 @@ def poll(hub, args, stop):
         link.close()
 
 
+def read_export(path, stale_after):
+    """Read one complete schema-1 export; reject old or partially written files."""
+    with Path(path).open("rb") as stream:
+        before = os.fstat(stream.fileno())
+        raw = stream.read(1024 * 1024 + 1)
+        after = os.fstat(stream.fileno())
+    if len(raw) > 1024 * 1024:
+        raise ValueError("Telemetry export exceeds size limit")
+    if before.st_mtime_ns != after.st_mtime_ns or before.st_size != after.st_size:
+        raise ValueError("Telemetry export is being written")
+    age = time.time() - after.st_mtime
+    if age > stale_after or age < -5:
+        raise ValueError("Telemetry export is stale or has an invalid timestamp")
+    data = json.loads(raw)
+    if data["schema"] != 1:
+        raise ValueError("Unsupported telemetry export schema")
+    me = data.get("ship")
+    now = {"game_time": data["game_time"], "credits": data.get("credits"),
+           "ship": None, "sector": None, "hostiles": [], "ships": [],
+           "stations": [], "ships_total": 0, "missions": []}
+    if me is not None:
+        ship = {k: me.get(k) for k in ("id", "name", "class", "hull", "armor", "shield", "missiles", "cargo")}
+        ship["id"] = me["id"]
+        docked = bool(me.get("docked_at"))
+        ship.update(position_km={k: me[k] for k in "xyz"}, docked=docked,
+                    doing=("Docked at " + str(me["docked_at"])) if docked else me.get("doing"),
+                    speed_ms=me.get("speed"))
+        now["ship"] = ship
+        now["sector"] = {"id": me["sector"], "name": me.get("sector_name"), "owner": None}
+        now["ships"] = [s for s in data.get("ships", []) if s["id"] != me["id"]]
+        now["hostiles"] = [s for s in now["ships"] if s.get("hostile") is True]
+        now["ships_total"] = len(now["ships"])
+        now["stations"] = data.get("stations", [])
+    return now
+
+
+def poll_export(hub, args, stop):
+    last = None
+    while not stop.is_set():
+        try:
+            now = read_export(args.export_file, args.stale_after)
+            if last and now["game_time"] < last["game_time"]:
+                last = None
+            for name, details in changes(last, now):
+                hub.publish("event", {"name": name, "game_time": now["game_time"], **details})
+            last = now
+            hub.publish("telemetry", {"connected": True, "status": "live", "time": time.time(), "game": now})
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as problem:
+            last = None
+            hub.publish("telemetry", {"connected": False, "status": str(problem), "time": time.time(), "game": None})
+        stop.wait(args.interval)
+
+
 def make_handler(hub, port, stop):
     hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
 
@@ -308,7 +361,11 @@ def main():
     p.add_argument("--interval", type=float, default=1.0, help="seconds between readings")
     p.add_argument("--tool", default=os.path.join(GAME, "gu_modder.exe"), help="path of gu_modder.exe")
     p.add_argument("--pilot-dir", help="the game's AiPilot folder, if it is not the usual one")
+    p.add_argument('--export-file', type=Path, help='Read Lua JSON export instead of MCP')
+    p.add_argument('--stale-after', type=float, default=10.0, help='Maximum export age in seconds')
     args = p.parse_args()
+    if not math.isfinite(args.stale_after) or args.stale_after <= 0:
+        p.error('--stale-after must be positive and finite')
     args.interval = max(0.25, args.interval)
 
     hub, stop = Hub(), threading.Event()
@@ -322,7 +379,7 @@ def main():
 
     def read():
         try:
-            poll(hub, args, stop)
+            (poll_export if args.export_file else poll)(hub, args, stop)
         finally:
             done.set()
 
