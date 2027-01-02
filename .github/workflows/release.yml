@@ -1,0 +1,41 @@
+name: Release
+# Publishes a tag and a GitHub release when main holds a version that has none yet.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Look for a new version
+        id: version
+        run: |
+          version=$(python -c 'import json; print(json.load(open("mod/GalaxyTelemetry/mod.json", encoding="utf-8"))["version"])')
+          [[ "$version" =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "Not a version: $version"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          tags=$(gh release list --limit 1000 --json tagName --jq '.[].tagName')
+          if grep -qxF "v$version" <<< "$tags"; then echo "v$version is already released"; else echo "new=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Test
+        if: steps.version.outputs.new == 'true'
+        run: python -m unittest discover -s tests
+      - name: Release it
+        if: steps.version.outputs.new == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          zip="Telemetry-v$VERSION.zip"
+          git archive --format=zip --prefix=Telemetry/ -o "$zip" HEAD
+          awk -v v="$VERSION" '/^## /{on=($2==v); next} on' CHANGELOG.md > notes.md
+          if grep -q '[^[:space:]]' notes.md; then notes=(--notes-file notes.md); else notes=(--generate-notes); fi
+          gh release create "v$VERSION" "$zip" --target "$GITHUB_SHA" --title "Galaxy Telemetry v$VERSION" "${notes[@]}"
