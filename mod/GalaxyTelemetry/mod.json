@@ -1,0 +1,10 @@
+{
+  "id": "GalaxyTelemetry",
+  "name": "Galaxy Telemetry",
+  "version": "1.0",
+  "author": "Daniel",
+  "description": "Writes your ship's state to a data file every two seconds, for the Galaxy Unwritten telemetry dashboard and Cockpit Studio. It only reads; it changes nothing in your game.",
+  "format": 2,
+  "game_version": "1.1.3",
+  "tags": ["Scripts"]
+}

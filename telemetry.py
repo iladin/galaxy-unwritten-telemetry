@@ -1,7 +1,7 @@
 """Galaxy Unwritten telemetry: live game data for dashboards, Stream Decks, lighting and other apps.
 
-Reads the running game through its own AI companion link (gu_modder mcp pilot) and serves it on this
-computer only. It never gives orders. Standard library only (Python 3.9+).
+Reads the running game through its own AI companion link (gu_modder mcp pilot), or with --export-file
+through the data file of the GalaxyTelemetry mod, and serves it on this computer only. It never gives orders. Standard library only (Python 3.9+).
 
   GET /            a small dashboard
   GET /telemetry   the latest snapshot (JSON)
@@ -13,6 +13,7 @@ from pathlib import Path
 
 GAME = r"C:\Program Files (x86)\Steam\steamapps\common\Galaxy Unwritten"
 HERE = Path(__file__).resolve().parent
+EXPORT = Path(os.environ.get("LOCALAPPDATA", ".")) / "GalaxyUnwritten" / "Saved" / "ModData" / "GalaxyTelemetry.json"
 
 
 class LinkError(Exception):
@@ -255,7 +256,7 @@ def read_export(path, stale_after):
         raise ValueError("Telemetry export is being written")
     age = time.time() - after.st_mtime
     if age > stale_after or age < -5:
-        raise ValueError("Telemetry export is stale or has an invalid timestamp")
+        raise ValueError("No fresh data: the game is paused or closed, or the GalaxyTelemetry mod is off")
     data = json.loads(raw)
     if data["schema"] != 1:
         raise ValueError("Unsupported telemetry export schema")
@@ -266,16 +267,20 @@ def read_export(path, stale_after):
     if me is not None:
         ship = {k: me.get(k) for k in ("id", "name", "class", "hull", "armor", "shield", "missiles", "cargo")}
         ship["id"] = me["id"]
-        docked = bool(me.get("docked_at"))
+        docked = me.get("docked_at") is not None
         ship.update(position_km={k: me[k] for k in "xyz"}, docked=docked,
-                    doing=("Docked at " + str(me["docked_at"])) if docked else me.get("doing"),
+                    doing=f"Docked at {me.get('docked_name') or me['docked_at']}" if docked else None,
                     speed_ms=me.get("speed"))
+        sector = data.get("sector") or {}
         now["ship"] = ship
-        now["sector"] = {"id": me["sector"], "name": me.get("sector_name"), "owner": None}
-        now["ships"] = [s for s in data.get("ships", []) if s["id"] != me["id"]]
-        now["hostiles"] = [s for s in now["ships"] if s.get("hostile") is True]
-        now["ships_total"] = len(now["ships"])
-        now["stations"] = data.get("stations", [])
+        now["sector"] = {"id": me["sector"], "name": sector.get("name"), "owner": sector.get("owner")}
+        # the same words as the companion link uses, so that no reader has to know which one it is
+        now["ships"] = [dict(s, distance=s["km"] if s.get("km") is not None else round(dist(s, me), 2),
+                             stance="hostile" if s.get("hostile") else None)
+                        for s in data.get("ships") or [] if s["id"] != me["id"]]
+        now["hostiles"] = [s for s in now["ships"] if s["stance"] == "hostile"]
+        now["ships_total"] = data.get("ships_total", len(now["ships"]))
+        now["stations"] = [dict(s, distance=round(dist(s, me), 2)) for s in data.get("stations") or []]
     return now
 
 
@@ -292,7 +297,10 @@ def poll_export(hub, args, stop):
             hub.publish("telemetry", {"connected": True, "status": "live", "time": time.time(), "game": now})
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as problem:
             last = None
-            hub.publish("telemetry", {"connected": False, "status": str(problem), "time": time.time(), "game": None})
+            why = str(problem)
+            if isinstance(problem, FileNotFoundError):
+                why = f"No data yet: turn on the GalaxyTelemetry mod and fly. Waiting for {args.export_file}"
+            hub.publish("telemetry", {"connected": False, "status": why, "time": time.time(), "game": None})
         stop.wait(args.interval)
 
 
@@ -361,7 +369,8 @@ def main():
     p.add_argument("--interval", type=float, default=1.0, help="seconds between readings")
     p.add_argument("--tool", default=os.path.join(GAME, "gu_modder.exe"), help="path of gu_modder.exe")
     p.add_argument("--pilot-dir", help="the game's AiPilot folder, if it is not the usual one")
-    p.add_argument('--export-file', type=Path, help='Read Lua JSON export instead of MCP')
+    p.add_argument('--export-file', type=Path, nargs='?', const=EXPORT,
+                   help="read the GalaxyTelemetry mod's data file instead of a companion (default: the game's own folder)")
     p.add_argument('--stale-after', type=float, default=10.0, help='Maximum export age in seconds')
     args = p.parse_args()
     if not math.isfinite(args.stale_after) or args.stale_after <= 0:
