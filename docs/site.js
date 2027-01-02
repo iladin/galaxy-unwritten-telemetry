@@ -39,7 +39,7 @@ function show(i) {
   for (const [k, b, u] of bars) { b.textContent = pct(s?.[k]); u.style.transform = `scaleX(${(s?.[k] ?? 0) / 100})`; }
   $("say").textContent = describe(f);
   const hurt = s && s.hull < 100;
-  $("hero").className = !s ? "lost" : hurt || s.shield < 100 ? "hit" : n && n[3] < 1.5 ? "near" : "calm";
+  $("raid").className = !s ? "lost" : hurt || s.shield < 100 ? "hit" : n && n[3] < 1.5 ? "near" : "calm";
   $("leds").className = !s ? "" : hurt ? "hull" : "shield";
   leds.forEach((l, j) => l.className = s && j < leds.length * s.shield / 100 ? "on" : "");
   const vals = [pct(s?.shield), pct(s?.hull), s ? f.foes : "–", n ? n[3] + " km" : "–", s ? f.total : "–", pct(s?.missiles)];
@@ -60,7 +60,7 @@ const TILT = .62, reach = d => R * Math.log(1 + d / .5) / Math.log(1 + 110 / .5)
 function size() {
   const dpr = Math.min(devicePixelRatio || 1, 2), narrow = innerWidth <= 860;
   W = cv.clientWidth; H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const top = narrow ? document.querySelector("header").offsetTop + document.querySelector("header").offsetHeight : 60, bottom = $("panel").offsetTop;
+  const top = narrow ? document.querySelector("#raid header").offsetTop + document.querySelector("#raid header").offsetHeight : 60, bottom = $("panel").offsetTop;
   cx = narrow ? W / 2 : W * .7; cy = (top + bottom) / 2;
   R = Math.min(narrow ? W * .56 : W * .37, (bottom - top) / 2 / TILT * (narrow ? .98 : 1.04));
   let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -131,20 +131,21 @@ function draw() {
   }
   $("seek").value = t; $("clock").textContent = Math.floor(t - T0) + " s";
 }
-let before = 0;
+let before = 0, seen = false;
 function tick(now) {
-  if (!playing) return;
+  if (!playing || !seen) return;
   t += Math.min(.1, (now - before) / 1000 || 0); before = now;
   if (t >= T1) t = START;
   draw(); requestAnimationFrame(tick);
 }
-function setPlay(on) { playing = on; $("toggle").textContent = on ? "Pause" : "Play"; if (on) { before = performance.now(); requestAnimationFrame(tick); } }
+function setPlay(on) { playing = on; $("toggle").textContent = on ? "Pause" : "Play"; if (on && seen) { before = performance.now(); requestAnimationFrame(tick); } }
 $("toggle").onclick = () => setPlay(!playing);
 $("seek").oninput = e => { t = +e.target.value; if (!playing) draw(); };
 size();
 new ResizeObserver(size).observe(cv);
 document.fonts?.ready.then(size);
 setPlay(playing);
+new IntersectionObserver(([x]) => { if (x.isIntersecting !== seen) { seen = x.isIntersecting; setPlay(playing); } }).observe($("raid"));
 
 // ---- code samples
 const code = {

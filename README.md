@@ -1,6 +1,6 @@
 # Galaxy Unwritten telemetry
 
-[**See it in action**](https://iladin.github.io/galaxy-unwritten-telemetry/) with a replay of a real raid.
+[**Fly the demo**](https://iladin.github.io/galaxy-unwritten-telemetry/) in your browser, and see a replay of a real raid.
 
 [![A scope view of raiders closing in on a ship, with shield, armor and hull readings](docs/preview.png)](https://iladin.github.io/galaxy-unwritten-telemetry/)
 
@@ -73,7 +73,7 @@ in the mod kit's own test session, and follows the data as far as Studio.
 
 ## The website
 
-The page is in `docs`. Its replay is a recording made with `telemetry.py` in the game's test mode.
+The page is in `docs`. The flyable demo (`fly.js`) is a toy of our own, not footage of the game. The replay is a recording made with `telemetry.py` in the game's test mode.
 
 A fan project, not affiliated with the makers of Galaxy Unwritten.
 

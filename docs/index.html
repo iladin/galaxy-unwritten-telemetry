@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Galaxy Unwritten Telemetry</title>
-<meta name="description" content="Live ship data from Galaxy Unwritten for dashboards, button decks, lights and your own scripts. Free, local and read-only.">
+<meta name="description" content="Fly a raid in your browser, then let your real Galaxy Unwritten ship drive a live cockpit on your second screen. Free, local and read-only.">
 <meta property="og:title" content="Galaxy Unwritten Telemetry">
-<meta property="og:description" content="Live ship data for dashboards, button decks, lights and your own scripts.">
-<meta property="og:image" content="https://iladin.github.io/galaxy-unwritten-telemetry/preview.png">
+<meta property="og:description" content="Fly a raid in your browser, then let your real Galaxy Unwritten ship drive a live cockpit on your second screen. Free, local and read-only.">
+<meta property="og:image" content="https://iladin.github.io/galaxy-unwritten-telemetry/hero.jpg">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0a3536">
@@ -17,17 +17,40 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="hero" class="calm">
-  <canvas id="scope" role="img" aria-label="Scope view of the recorded raid: your ship in the centre, raiders closing in"></canvas>
+<section id="fly" data-mode="demo" aria-label="Flyable demo">
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <canvas id="marks2d" aria-hidden="true"></canvas>
+  <div id="glow"></div>
   <nav>
-    <a class="brand" href="#hero">Unwritten Telemetry</a>
-    <a href="#build">What it drives</a><a href="#start">Set up</a><a href="#data">Data</a><a href="#code">Code</a>
+    <a class="brand" href="#fly">Unwritten Telemetry</a>
+    <a href="#raid">Real raid</a><a href="#build">Gadgets</a><a href="#start">Set up</a><a href="#data">Data</a>
     <a href="https://github.com/iladin/galaxy-unwritten-telemetry">GitHub</a>
   </nav>
+  <div id="title">
+    <h1>Your ship takes a hit.<br>Your desk knows.</h1>
+    <p>Turn a spare screen into a live cockpit for Galaxy Unwritten. Try it here first: raiders are inbound, and the light strip below is your shield.</p>
+    <p class="cta"><button class="btn" id="helm" type="button">Take the helm</button><a class="btn ghost" href="#start">Get it for your game</a></p>
+  </div>
+  <p id="keys">Point to steer. Hold click, touch or Space to fire. Shift to boost.</p>
+  <div id="tools"><button id="sound" type="button">Sound on</button><button id="quit" type="button">Leave</button></div>
+  <div id="done" role="status">
+    <h2>Wayfarer lost</h2><p id="result"></p>
+    <p class="cta"><button class="btn" id="again" type="button">Fly again</button><button class="btn ghost" id="stop" type="button">Back to the page</button></p>
+  </div>
+  <div class="dash" aria-hidden="true">
+    <div class="read">
+      <div><span><b id="g_shield">100%</b>Shield</span><span><b id="g_hull">100%</b>Hull</span><span><b id="g_foes">0</b>Hostiles</span><span><b id="g_kills">0</b>Shot down</span></div>
+      <ul id="feed"></ul>
+    </div>
+    <div id="strip"></div>
+  </div>
+</section>
+
+<div id="raid" class="calm">
+  <canvas id="scope" role="img" aria-label="Scope view of the recorded raid: your ship in the centre, raiders closing in"></canvas>
   <header>
-    <h1>Your ship is talking. Put it on your desk.</h1>
-    <p>Live data from Galaxy Unwritten for dashboards, button decks, lights and your own scripts. Free, and it never leaves your PC.</p>
-    <p class="cta"><a class="btn" href="https://github.com/iladin/galaxy-unwritten-telemetry/archive/refs/heads/main.zip">Download</a><a class="btn ghost" href="#start">Set it up</a></p>
+    <h2>That was a toy. This one really happened.</h2>
+    <p>Every dot is a ship from a real Galaxy Unwritten fight, recorded with this tool. Your own flights feed it the same way, live.</p>
   </header>
   <div id="panel">
     <div id="bars"></div>
@@ -43,24 +66,26 @@
 
 <main>
 <section id="build" class="band sand">
-  <h2>One feed, as many gadgets as you like</h2>
-  <p class="lead">Everything here is running off the replay above. The dashboard comes in the download. The lights and the button deck are examples of what you can build on the feed.</p>
+  <h2>Now imagine that on your desk</h2>
+  <p class="lead">Everything here is running off the replay above. The dashboard and Cockpit Studio come in the download. The lights and the button deck are examples of what you can build.</p>
   <div class="desk">
     <div class="lights"><div id="leds" aria-hidden="true"></div><h3>Lights that follow your shield</h3><p>The strip empties as the shield drops, then burns red once the hull is hit.</p></div>
     <div class="deckbox"><div id="deck"></div><h3>Keys that show your ship</h3><p>Each key shows one field from the latest reading.</p></div>
     <div class="feed"><pre id="json" tabindex="0" aria-label="Latest reading as JSON"></pre><h3>The reading behind it all</h3><p>Plain JSON, about once a second. Shortened here.</p></div>
   </div>
   <figure><img src="dashboard.png" width="1800" height="1040" loading="lazy" alt="The included dashboard, showing shield, armor and hull bars, flight facts, nearest ships and recent events"><figcaption>The included dashboard, showing the same recording. Keep it on a second monitor while you fly.</figcaption></figure>
+  <p class="lead">Want your own layout? <a href="studio.html">Play with Cockpit Studio</a>: pick your panels, put them in order and go full screen. It runs in the browser with pretend data until you connect your game.</p>
 </section>
 
 <section id="start" class="band teal">
   <h2>Flying with it in three steps</h2>
   <ol>
-    <li><h3>Take on a companion</h3><p>In the game, press <kbd>P</kbd> and open <b>AI companions</b>. Type <code>TELEMETRY</code> under Companion and press <b>Take on board</b>. You don't have to entrust it with any ships.</p></li>
-    <li><h3>Start the program</h3><p><a href="https://github.com/iladin/galaxy-unwritten-telemetry/archive/refs/heads/main.zip">Download</a> and unzip, then double-click <code>start-telemetry.bat</code>. Keep its window open while you play.</p></li>
-    <li><h3>Open the dashboard</h3><p>Go to <code>http://127.0.0.1:8642/</code> in a browser on the same PC. Your ship shows up within a few seconds.</p></li>
+    <li><h3>Add the mod</h3><p><a href="https://github.com/iladin/galaxy-unwritten-telemetry/archive/refs/heads/main.zip">Download</a> and unzip. Copy <code>mod\GalaxyTelemetry</code> into <code>GalaxyUnwritten\Mods</code> in the game's folder, then turn it on on the main menu's Mods page.</p></li>
+    <li><h3>Start the program</h3><p>Double-click <code>start-telemetry-mod.bat</code>. Keep its window open while you play.</p></li>
+    <li><h3>Fly</h3><p>Open <code>http://127.0.0.1:8642/</code> in a browser on the same PC. For your own layout, add <code>studio</code> to the address and press <b>Connect local telemetry</b>.</p></li>
   </ol>
-  <p class="need">You need Windows, the Steam version of the game and <a href="https://www.python.org/downloads/">Python 3.9 or newer</a>. Nothing else to install. Made and tested with game version 1.0.8.</p>
+  <p class="need">You need Windows, the Steam version of the game (1.1.3) and <a href="https://www.python.org/downloads/">Python 3.9 or newer</a>. Nothing else to install.</p>
+  <div class="alt"><h3>Want armor, missiles and cargo too?</h3><p>Mods can't read those, but an AI companion can. Instead of the mod, press <kbd>P</kbd> in the game, open <b>AI companions</b>, type <code>TELEMETRY</code> and press <b>Take on board</b>. Then double-click <code>start-telemetry.bat</code>. It needs no ships of yours.</p></div>
 </section>
 
 <section id="data" class="band ink">
@@ -69,11 +94,11 @@
     <div>
       <h3>In every reading</h3>
       <dl>
-        <dt>ship</dt><dd>Name, class, cargo, position, docked or not, and shield, armor, hull and missiles in percent. Speed is estimated from movement.</dd>
+        <dt>ship</dt><dd>Name, class, position, speed, docked or not, and shield and hull in percent. Armor, missiles and cargo come with the companion.</dd>
         <dt>sector</dt><dd>Where you are and who owns it.</dd>
-        <dt>ships, hostiles</dt><dd>Who is around, with faction, stance, condition and distance. The game lists about 20 ships at most. <code>ships_total</code> has the full count.</dd>
+        <dt>ships, hostiles</dt><dd>Who is around, with condition and distance. The mod lists the nearest 60 ships, the companion about 20.</dd>
         <dt>stations</dt><dd>Outposts, trade stations and factories in the sector, with distance.</dd>
-        <dt>credits, missions</dt><dd>Your balance and your current missions.</dd>
+        <dt>credits, missions</dt><dd>Your balance, and with the companion your current missions.</dd>
       </dl>
     </div>
     <div>
@@ -98,15 +123,17 @@
   <div class="facts">
     <div><h3>It only reads</h3><p>It never gives your ships orders and changes nothing in the game's files.</p></div>
     <div><h3>It stays on your PC</h3><p>It answers only to programs on the same computer. No account, no upload.</p></div>
-    <div><h3>It runs beside the game</h3><p>Mods in Galaxy Unwritten can't use the network, so this uses the AI companion link that ships with the game.</p></div>
-    <div><h3>Some things aren't there</h3><p>The game doesn't share heading, throttle or your target, so this can't either.</p></div>
-    <div><h3>Docking needs English</h3><p>The docked and undocked events rely on the game's English text.</p></div>
-    <div><h3>Companion still connected?</h3><p>If the program was killed, press <b>Disconnect</b> on the companion's card in the game, then start it again.</p></div>
+    <div><h3>It runs beside the game</h3><p>The mod writes the game's own small data file. The program reads that file and shows it to your browser.</p></div>
+    <div><h3>Some things aren't there</h3><p>There is no heading, throttle or target in the feed.</p></div>
+    <div><h3>Paused means quiet</h3><p>The mod writes only while the game runs. Pause, and the dashboard says it has no fresh data.</p></div>
+    <div><h3>Using the companion?</h3><p>Docking events need the game in English. If the program was killed, press <b>Disconnect</b> on the companion's card in the game, then start it again.</p></div>
   </div>
 </section>
 </main>
-<footer class="band ink"><p>A fan project, not affiliated with the makers of Galaxy Unwritten.</p><p><a href="https://github.com/iladin/galaxy-unwritten-telemetry">Source on GitHub</a> · <a href="https://github.com/iladin/galaxy-unwritten-telemetry/issues">Report a problem</a></p></footer>
+<footer class="band ink"><p>A fan project, not affiliated with the makers of Galaxy Unwritten. The flyable demo is ours, not footage of the game.</p><p><a href="https://github.com/iladin/galaxy-unwritten-telemetry">Source on GitHub</a> · <a href="https://github.com/iladin/galaxy-unwritten-telemetry/issues">Report a problem</a></p></footer>
 <script src="replay.js"></script>
 <script src="site.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="fly.js"></script>
 </body>
 </html>
